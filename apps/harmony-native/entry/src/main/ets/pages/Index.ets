@@ -681,6 +681,7 @@ struct Index {
       this.setDateValue(field, v);
     };
     const base: Date = value.length > 0 ? this.parseDateStr(value) : new Date();
+    this.hideKeyboard();
     this.dpCallback = onChange;
     this.dpY = base.getFullYear();
     this.dpM = base.getMonth() + 1;
@@ -815,11 +816,13 @@ struct Index {
       .backgroundColor(Color.White)
       .borderRadius(20)
       .shadow({ radius: 28, color: '#33101828', offsetX: 0, offsetY: 10 })
+      .focusable(false)
     }
     .width('100%')
     .height('100%')
     .backgroundColor('#66000000')
     .justifyContent(FlexAlign.Center)
+    .focusable(false)
     .onClick(() => { this.showDatePicker = false; })
     .zIndex(30)
   }
@@ -1641,8 +1644,6 @@ struct Index {
       .backgroundColor(Color.White)
       .borderRadius(18)
       .constraintSize({ maxHeight: '86%' })
-      .focusable(true)
-      .focusOnTouch(true)
       .onClick(() => { this.hideKeyboard(); })
     }
     .width('100%')
@@ -1695,8 +1696,7 @@ struct Index {
       .width('100%')
       .height('100%')
       .backgroundColor(BG)
-      .focusable(true)
-      .focusOnTouch(true)
+      .onClick(() => { this.hideKeyboard(); })
 
       if (!this.loading && !this.anyFormOpen()) {
         this.fabBtn()
