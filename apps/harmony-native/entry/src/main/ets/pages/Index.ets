@@ -1,6 +1,7 @@
 import common from '@ohos.app.ability.common';
 import promptAction from '@ohos.promptAction';
 import bundleManager from '@ohos.bundle.bundleManager';
+import inputMethod from '@ohos.inputMethod';
 import {
   AnnualInfo,
   annualInfo,
@@ -63,6 +64,16 @@ struct Index {
   @State cEditingId: number = 0;
   @State expenseTypes: string[] = ['保养', '保险', '停车', '维修', '其他'];
   @State fabPressed: boolean = false;
+  @State dataRev: number = 0;
+  @State showDatePicker: boolean = false;
+  @State dpY: number = 2026;
+  @State dpM: number = 1;
+  @State dpD: number = 1;
+
+  private dpCallback: (v: string) => void = (v: string) => {};
+  private yearRange: string[] = [];
+  private monthRange: string[] = [];
+  private dayRange: string[] = [];
 
   private ctxSettings: RenderingContextSettings = new RenderingContextSettings(true);
   private trendCtx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.ctxSettings);
@@ -88,6 +99,16 @@ struct Index {
   @State rExpenseType: string = '';
 
   aboutToAppear(): void {
+    // 日期滚轮数据源只建一次，避免每次 build 新建数组导致 TextPicker 重置索引
+    for (let y = 2000; y <= 2100; y++) {
+      this.yearRange.push(String(y) + '年');
+    }
+    for (let m = 1; m <= 12; m++) {
+      this.monthRange.push(String(m) + '月');
+    }
+    for (let d = 1; d <= 31; d++) {
+      this.dayRange.push(String(d) + '日');
+    }
     this.bootstrap();
   }
 
@@ -133,6 +154,7 @@ struct Index {
     this.charges = await repo.charges(this.currentId);
     this.expenses = await repo.expenses(this.currentId);
     this.reminders = await repo.reminders(this.currentId);
+    this.dataRev = this.dataRev + 1;
     setTimeout(() => { this.drawTrend(); }, 220);
   }
 
@@ -607,6 +629,225 @@ struct Index {
     return this.showCharge || this.showExpense || this.showVehicle || this.showReminder;
   }
 
+  private parseDateStr(text: string): Date {
+    const parts: string[] = text.split('-');
+    if (parts.length === 3) {
+      const y: number = Number(parts[0]);
+      const m: number = Number(parts[1]);
+      const d: number = Number(parts[2]);
+      if (y > 1900 && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+        return new Date(y, m - 1, d);
+      }
+    }
+    return new Date();
+  }
+
+  private hideKeyboard(): void {
+    try {
+      inputMethod.getController().stopInputSession();
+    } catch (err) {
+      // 无输入法或服务未就绪时忽略
+    }
+  }
+
+  private dateValue(field: string): string {
+    if (field === 'f') {
+      return this.fDate;
+    }
+    if (field === 'e') {
+      return this.eDate;
+    }
+    if (field === 'v') {
+      return this.vDate;
+    }
+    return this.rBaseDate;
+  }
+
+  private setDateValue(field: string, v: string): void {
+    if (field === 'f') {
+      this.fDate = v;
+    } else if (field === 'e') {
+      this.eDate = v;
+    } else if (field === 'v') {
+      this.vDate = v;
+    } else {
+      this.rBaseDate = v;
+    }
+  }
+
+  private openDatePicker(field: string): void {
+    const value: string = this.dateValue(field);
+    const onChange = (v: string): void => {
+      this.setDateValue(field, v);
+    };
+    const base: Date = value.length > 0 ? this.parseDateStr(value) : new Date();
+    this.dpCallback = onChange;
+    this.dpY = base.getFullYear();
+    this.dpM = base.getMonth() + 1;
+    this.dpD = base.getDate();
+    this.showDatePicker = true;
+  }
+
+  private confirmDate(): void {
+    const y: number = this.dpY;
+    const m: number = this.dpM;
+    const d: number = this.dpD;
+    this.dpCallback(String(y) + '-' + (m < 10 ? '0' + m : String(m)) + '-' + (d < 10 ? '0' + d : String(d)));
+    this.showDatePicker = false;
+  }
+
+  private monthDays(y: number, m: number): number {
+    const dim: number[] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    if (m === 2 && ((y % 4 === 0 && y % 100 !== 0) || y % 400 === 0)) {
+      return 29;
+    }
+    return dim[m - 1];
+  }
+
+  private monthFirstWeekday(y: number, m: number): number {
+    return new Date(y, m - 1, 1).getDay();
+  }
+
+  private shiftMonth(delta: number): void {
+    let y: number = this.dpY;
+    let m: number = this.dpM + delta;
+    if (m < 1) {
+      m = 12;
+      y = y - 1;
+    } else if (m > 12) {
+      m = 1;
+      y = y + 1;
+    }
+    if (y < 2000 || y > 2100) {
+      return;
+    }
+    this.dpY = y;
+    this.dpM = m;
+    const max: number = this.monthDays(y, m);
+    if (this.dpD > max) {
+      this.dpD = max;
+    }
+  }
+
+  /** 42 个格子的日期（0 表示占位） */
+  private calendarCells(): number[] {
+    const out: number[] = [];
+    const first: number = this.monthFirstWeekday(this.dpY, this.dpM);
+    const days: number = this.monthDays(this.dpY, this.dpM);
+    for (let i = 0; i < first; i++) {
+      out.push(0);
+    }
+    for (let d = 1; d <= days; d++) {
+      out.push(d);
+    }
+    while (out.length < 42) {
+      out.push(0);
+    }
+    return out;
+  }
+
+  @Builder
+  datePickerPanel() {
+    Column() {
+      Column({ space: 12 }) {
+        Row() {
+          Text('取消')
+            .fontSize(15)
+            .fontColor(TEXT2)
+            .onClick(() => { this.showDatePicker = false; })
+          Blank()
+          Text('选择日期').fontSize(15).fontWeight(FontWeight.Medium)
+          Blank()
+          Text('确定')
+            .fontSize(15)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(GREEN)
+            .onClick(() => { this.confirmDate(); })
+        }
+        .width('100%')
+
+        // 年月切换
+        Row() {
+          Text('‹').fontSize(20).fontColor(TEXT2).width(36).textAlign(TextAlign.Center)
+            .onClick(() => { this.shiftMonth(-1); })
+          Blank()
+          Text(String(this.dpY) + '年' + String(this.dpM) + '月')
+            .fontSize(15).fontWeight(FontWeight.Medium)
+          Blank()
+          Text('›').fontSize(20).fontColor(TEXT2).width(36).textAlign(TextAlign.Center)
+            .onClick(() => { this.shiftMonth(1); })
+        }
+        .width('100%')
+
+        // 星期表头
+        Row() {
+          ForEach(['日', '一', '二', '三', '四', '五', '六'], (w: string) => {
+            Text(w).fontSize(11).fontColor(TEXT2).layoutWeight(1).textAlign(TextAlign.Center)
+          }, (w: string) => 'w-' + w)
+        }
+        .width('100%')
+        .margin({ bottom: 4 })
+
+        // 6 行 × 7 列
+        Flex({ wrap: FlexWrap.Wrap }) {
+          ForEach(this.calendarCells(), (day: number, idx: number) => {
+            Column() {
+              if (day > 0) {
+                Text(String(day))
+                  .fontSize(13)
+                  .fontColor(this.dpD === day ? Color.White : INK)
+                  .width(32).height(32)
+                  .textAlign(TextAlign.Center)
+                  .borderRadius(16)
+                  .backgroundColor(this.dpD === day ? GREEN : Color.Transparent)
+                  .onClick(() => { this.dpD = day; })
+              }
+            }
+            .width('14.28%')
+            .height(40)
+            .justifyContent(FlexAlign.Center)
+          }, (day: number, idx: number) => 'd-' + idx + '-' + day)
+        }
+        .width('100%')
+      }
+      .width('92%')
+      .padding({ left: 16, right: 16, top: 16, bottom: 12 })
+      .backgroundColor(Color.White)
+      .borderRadius(20)
+      .shadow({ radius: 28, color: '#33101828', offsetX: 0, offsetY: 10 })
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor('#66000000')
+    .justifyContent(FlexAlign.Center)
+    .onClick(() => { this.showDatePicker = false; })
+    .zIndex(30)
+  }
+
+  @Builder
+  dateRow(label: string, field: string) {
+    Column({ space: 5 }) {
+      Text(label).fontSize(12).fontColor(TEXT2).width('100%')
+      Row({ space: 8 }) {
+        Text(this.dateValue(field).length > 0 ? this.dateValue(field) : '选择日期')
+          .fontSize(14)
+          .fontColor(this.dateValue(field).length > 0 ? INK : '#9AA0A8')
+        Blank()
+        SymbolGlyph($r('sys.symbol.calendar'))
+          .fontSize(18)
+          .fontColor([TEXT2])
+          .renderingStrategy(SymbolRenderingStrategy.SINGLE)
+      }
+      .width('100%')
+      .height(40)
+      .padding({ left: 12, right: 12 })
+      .backgroundColor('#F7F8FA')
+      .borderRadius(10)
+      .onClick(() => { this.openDatePicker(field); })
+    }
+    .width('100%')
+  }
+
   @Builder
   labeledField(label: string, value: string, placeholder: string, numeric: boolean, onChange: (v: string) => void) {
     Column({ space: 5 }) {
@@ -618,6 +859,7 @@ struct Index {
         .borderRadius(10)
         .fontSize(14)
         .onChange((v: string) => { onChange(v); })
+        .onTouch((event: TouchEvent) => { event.stopPropagation(); })
     }
     .width('100%')
   }
@@ -885,7 +1127,7 @@ struct Index {
             this.rExpenseType = r.expenseType !== undefined ? r.expenseType : '';
             this.showReminder = true;
           })
-        }, (r: Reminder) => String(r.id))
+        }, (r: Reminder) => String(r.id) + '#' + this.dataRev)
       }
     }
     .padding(16)
@@ -954,7 +1196,7 @@ struct Index {
             this.fSocAfter = c.socAfter > 0 ? String(c.socAfter) : '';
             this.showCharge = true;
           })
-        }, (c: Charge) => String(c.id))
+        }, (c: Charge) => String(c.id) + '#' + this.dataRev)
       }
     }
     .padding(16)
@@ -1001,7 +1243,7 @@ struct Index {
             this.syncPickForType(e.type);
             this.showExpense = true;
           })
-        }, (e: Expense) => String(e.id))
+        }, (e: Expense) => String(e.id) + '#' + this.dataRev)
       }
     }
     .padding(16)
@@ -1074,7 +1316,7 @@ struct Index {
             await Repo.get().setCurrentVehicleId(v.id);
             await this.reload();
           })
-        }, (v: Vehicle) => String(v.id))
+        }, (v: Vehicle) => String(v.id) + '#' + this.dataRev)
       }
       .padding(16)
     .width('100%')
@@ -1100,7 +1342,7 @@ struct Index {
             .borderRadius(8)
             .margin({ right: 8, bottom: 8 })
             .onClick(() => { this.removeExpenseType(t); })
-          }, (t: string) => 'me-' + t)
+          }, (t: string) => 'me-' + t + '#' + this.dataRev)
         }
         .width('100%')
 
@@ -1169,7 +1411,7 @@ struct Index {
   @Builder
   chargeFormFields() {
     Column({ space: 10 }) {
-      this.labeledField('日期', this.fDate, 'YYYY-MM-DD', false, (v: string) => { this.fDate = v; })
+      this.dateRow('日期', 'f')
       this.labeledField('当时里程 (km)', this.fOdo, '如 12500', true, (v: string) => { this.fOdo = v; })
       this.labeledField('充电量 (kWh)', this.fKwh, '如 42.5', true, (v: string) => { this.fKwh = v; })
       this.labeledField('单价 (元/kWh)', this.fPrice, '如 1.05', true, (v: string) => { this.fPrice = v; })
@@ -1206,7 +1448,7 @@ struct Index {
       }
       .width('100%')
 
-      this.labeledField('日期', this.eDate, 'YYYY-MM-DD', false, (v: string) => { this.eDate = v; })
+      this.dateRow('日期', 'e')
       this.labeledField('金额 (元)', this.eAmount, '如 420', true, (v: string) => { this.eAmount = v; })
       this.labeledField('备注', this.eNotes, '选填', false, (v: string) => { this.eNotes = v; })
 
@@ -1235,7 +1477,7 @@ struct Index {
                   .borderRadius(8)
                   .padding({ left: 10, right: 10, top: 5, bottom: 5 })
                   .onClick(() => { this.eSyncReminderId = r.id; })
-              }, (r: Reminder) => String(r.id))
+              }, (r: Reminder) => String(r.id) + '#' + this.dataRev)
             }
             .width('100%')
             this.labeledField('本次里程 (km)', this.eSyncOdo, '默认当前里程', true, (v: string) => { this.eSyncOdo = v; })
@@ -1263,7 +1505,7 @@ struct Index {
           this.labeledField('购车价格 (元)', this.vPrice, '如 129800', true, (v: string) => { this.vPrice = v; })
         }.layoutWeight(1)
         Column() {
-          this.labeledField('购车日期', this.vDate, 'YYYY-MM-DD', false, (v: string) => { this.vDate = v; })
+          this.dateRow('购车日期（选填）', 'v')
         }.layoutWeight(1)
       }
       .width('100%')
@@ -1305,7 +1547,7 @@ struct Index {
             this.labeledField('间隔天数', this.rDays, '如 365', true, (v: string) => { this.rDays = v; })
           }.layoutWeight(1)
           Column() {
-            this.labeledField('上次日期', this.rBaseDate, 'YYYY-MM-DD', false, (v: string) => { this.rBaseDate = v; })
+            this.dateRow('上次日期', 'r')
           }.layoutWeight(1)
         }
         .width('100%')
@@ -1399,6 +1641,9 @@ struct Index {
       .backgroundColor(Color.White)
       .borderRadius(18)
       .constraintSize({ maxHeight: '86%' })
+      .focusable(true)
+      .focusOnTouch(true)
+      .onClick(() => { this.hideKeyboard(); })
     }
     .width('100%')
     .height('100%')
@@ -1426,11 +1671,12 @@ struct Index {
                 this.meTab()
               }
             }
-            .padding({ left: 14, right: 14, top: 12, bottom: 150 })
+            .padding({ left: 14, right: 14, top: 12, bottom: 20 })
             .width('100%')
           }
           .layoutWeight(1)
           .scrollBar(BarState.Off)
+          .clip(true)
 
           Row() {
             this.tabItem(0, $r('sys.symbol.house'), $r('sys.symbol.house_fill'), '首页')
@@ -1442,13 +1688,15 @@ struct Index {
           .padding({ top: 10, bottom: 10, left: 6, right: 6 })
           .backgroundColor(Color.White)
           .borderRadius(36)
-          .shadow({ radius: 22, color: '#1A101828', offsetX: 0, offsetY: 8 })
-          .margin({ bottom: 16 })
+          .shadow({ radius: 24, color: '#24101828', offsetX: 0, offsetY: 10 })
+          .margin({ top: 6, bottom: 18 })
         }
       }
       .width('100%')
       .height('100%')
       .backgroundColor(BG)
+      .focusable(true)
+      .focusOnTouch(true)
 
       if (!this.loading && !this.anyFormOpen()) {
         this.fabBtn()
@@ -1456,6 +1704,10 @@ struct Index {
 
       if (this.anyFormOpen()) {
         this.formOverlay()
+      }
+
+      if (this.showDatePicker) {
+        this.datePickerPanel()
       }
     }
     .width('100%')

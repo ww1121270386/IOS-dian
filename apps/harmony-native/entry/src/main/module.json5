@@ -13,7 +13,7 @@
         "name": "EntryAbility",
         "srcEntry": "./ets/entryability/EntryAbility.ets",
         "description": "$string:EntryAbility_desc",
-        "icon": "$media:icon",
+        "icon": "$media:layered_image",
         "label": "$string:EntryAbility_label",
         // eslint-disable-next-line @performance/start-window-icon-check
         "startWindowIcon": "$media:startIcon",
