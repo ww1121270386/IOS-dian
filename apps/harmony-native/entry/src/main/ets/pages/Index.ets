@@ -24,6 +24,16 @@ import {
 } from '../model/Calc';
 import { Repo } from '../store/Repo';
 
+interface SpendRow {
+  key: string;
+  kind: string;      // 'charge' | 'expense'
+  id: number;
+  title: string;
+  subtitle: string;
+  date: string;
+  amount: number;
+}
+
 const GREEN: string = '#1CAB5C';
 const GREEN_LIGHT: string = '#E8F7EE';
 const TEXT2: string = '#8A8F99';
@@ -740,6 +750,62 @@ struct Index {
     promptAction.showToast({ message: '已删除' });
   }
 
+  private chargeCount(): number {
+    return this.charges.length;
+  }
+
+  private spendList(): SpendRow[] {
+    const rows: SpendRow[] = [];
+    for (const e of this.expenses) {
+      rows.push({
+        key: 'e-' + e.id,
+        kind: 'expense',
+        id: e.id,
+        title: e.type,
+        subtitle: e.notes,
+        date: e.date,
+        amount: e.amount,
+      });
+    }
+    rows.sort((a: SpendRow, b: SpendRow) => {
+      if (a.date === b.date) {
+        return a.key < b.key ? 1 : -1;
+      }
+      return a.date < b.date ? 1 : -1;
+    });
+    return rows;
+  }
+
+  private openSpendRow(row: SpendRow): void {
+    if (row.kind === 'charge') {
+      const c: Charge | undefined = this.charges.find((x: Charge) => x.id === row.id);
+      if (c === undefined) {
+        return;
+      }
+      this.cEditingId = c.id;
+      this.fDate = c.date;
+      this.fOdo = String(c.odometer);
+      this.fKwh = String(c.kwh);
+      this.fPrice = c.price > 0 ? String(c.price) : '';
+      this.fSocBefore = c.socBefore > 0 ? String(c.socBefore) : '';
+      this.fSocAfter = c.socAfter > 0 ? String(c.socAfter) : '';
+      this.showCharge = true;
+      return;
+    }
+    const e: Expense | undefined = this.expenses.find((x: Expense) => x.id === row.id);
+    if (e === undefined) {
+      return;
+    }
+    this.eEditingId = e.id;
+    this.eType = e.type;
+    this.eDate = e.date;
+    this.eAmount = String(e.amount);
+    this.eNotes = e.notes;
+    this.eSyncOdo = this.currentOdo() > 0 ? String(this.currentOdo()) : '';
+    this.syncPickForType(e.type);
+    this.showExpense = true;
+  }
+
   private hideKeyboard(): void {
     try {
       inputMethod.getController().stopInputSession();
@@ -1320,8 +1386,55 @@ struct Index {
   @Builder
   expenseTab() {
     Column({ space: 10 }) {
+      // 持有成本（原「我的」页移入）
+      Column({ space: 10 }) {
+        Row() {
+          this.cardTitle($r('sys.symbol.wallet'), '持有成本')
+          Blank()
+          Text(this.currentVehicle().purchasePrice > 0 ? '元/天 · 元/km' : '未填购车价').fontSize(11).fontColor(TEXT2)
+        }
+        .width('100%')
+
+        if (this.currentVehicle().purchasePrice > 0) {
+          Row() {
+            this.statTile('元/天', fmtNum(this.own().perDay, 2), '车价÷' + this.own().days + '天')
+            this.statTile('元/km', fmtNum(this.own().perKm, 2), '车价÷里程')
+          }
+          .width('100%')
+        } else {
+          Text('在车辆编辑里填写购车价格与日期后可查看').fontSize(12).fontColor(TEXT2).width('100%')
+        }
+
+        Divider().color(LINE)
+        Row() {
+          Column({ space: 3 }) {
+            Text('购车').fontSize(11).fontColor(TEXT2)
+            Text('¥' + fmtNum(this.currentVehicle().purchasePrice, 0)).fontSize(13.5).fontWeight(FontWeight.Medium)
+          }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+          Column({ space: 3 }) {
+            Text('充电').fontSize(11).fontColor(TEXT2)
+            Text('¥' + fmtNum(this.ov().totalChargeCost, 2)).fontSize(13.5).fontWeight(FontWeight.Medium)
+          }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+          Column({ space: 3 }) {
+            Text('其他费用').fontSize(11).fontColor(TEXT2)
+            Text('¥' + fmtNum(this.ov().totalOtherCost, 2)).fontSize(13.5).fontWeight(FontWeight.Medium)
+          }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+        }
+        .width('100%')
+
+        Text('含购车总成本 ' + fmtNum(this.currentVehicle().purchasePrice + this.ov().totalCost, 0) + ' 元 · 共 '
+          + String(this.chargeCount()) + ' 次充电 + ' + String(this.expenses.length) + ' 笔费用')
+          .fontSize(11.5)
+          .fontColor(TEXT2)
+          .width('100%')
+      }
+      .padding(16)
+      .width('100%')
+      .backgroundColor(Color.White)
+      .borderRadius(16)
+
       Row() {
-        this.cardTitle($r('sys.symbol.doc_text'), '费用记录')
+        this.cardTitle($r('sys.symbol.doc_text'), '费用明细')
         Blank()
         Text('点击条目可编辑')
           .fontSize(11)
@@ -1329,33 +1442,27 @@ struct Index {
       }
       .width('100%')
 
-      if (this.expenses.length === 0) {
-        Text('还没有费用记录').fontSize(12.5).fontColor(TEXT2).width('100%')
+      if (this.spendList().length === 0) {
+        Text('还没有支出记录').fontSize(12.5).fontColor(TEXT2).width('100%')
       } else {
-        ForEach(this.expenses, (e: Expense) => {
+        ForEach(this.spendList(), (row: SpendRow) => {
           Row() {
             Column({ space: 2 }) {
-              Text(e.type + (e.notes.length > 0 ? ' · ' + e.notes : '')).fontSize(13.5)
-              Text(e.date).fontSize(11.5).fontColor(TEXT2)
+              Text(row.title).fontSize(13.5)
+              Text(row.subtitle.length > 0 ? row.date + ' · ' + row.subtitle : row.date).fontSize(11.5).fontColor(TEXT2)
             }
             .alignItems(HorizontalAlign.Start)
             Blank()
-            Text('¥' + fmtNum(e.amount, 2)).fontSize(13.5).fontWeight(FontWeight.Medium)
+            Text('¥' + fmtNum(row.amount, 2))
+              .fontSize(13.5)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(row.kind === 'charge' ? GREEN : INK)
           }
           .width('100%')
           .padding({ top: 8, bottom: 8 })
           .border({ width: { bottom: 1 }, color: LINE })
-          .onClick(() => {
-            this.eEditingId = e.id;
-            this.eType = e.type;
-            this.eDate = e.date;
-            this.eAmount = String(e.amount);
-            this.eNotes = e.notes;
-            this.eSyncOdo = this.currentOdo() > 0 ? String(this.currentOdo()) : '';
-            this.syncPickForType(e.type);
-            this.showExpense = true;
-          })
-        }, (e: Expense) => String(e.id) + '#' + this.dataRev)
+          .onClick(() => { this.openSpendRow(row); })
+        }, (row: SpendRow) => row.key + '#' + this.dataRev)
       }
     }
     .padding(16)
@@ -1484,32 +1591,6 @@ struct Index {
     .backgroundColor(Color.White)
     .borderRadius(16)
 
-      Column({ space: 8 }) {
-        Row() {
-          this.cardTitle($r('sys.symbol.wallet'), '持有成本')
-          Blank()
-          Text(this.currentVehicle().purchasePrice > 0 ? '元/天 · 元/km' : '未填购车价').fontSize(11).fontColor(TEXT2)
-        }
-        .width('100%')
-
-        if (this.currentVehicle().purchasePrice > 0) {
-          Row() {
-            this.statTile('元/天', fmtNum(this.own().perDay, 2), '车价÷' + this.own().days + '天')
-            this.statTile('元/km', fmtNum(this.own().perKm, 2), '车价÷里程')
-          }
-          .width('100%')
-          Text('含购车总成本 ' + fmtNum(this.currentVehicle().purchasePrice + this.ov().totalCost, 0) + ' 元')
-            .fontSize(11.5)
-            .fontColor(TEXT2)
-            .width('100%')
-        } else {
-          Text('在车辆编辑里填写购车价格与日期后可查看').fontSize(12).fontColor(TEXT2).width('100%')
-        }
-      }
-      .padding(16)
-    .width('100%')
-    .backgroundColor(Color.White)
-    .borderRadius(16)
 
       Text(this.appVersion.length > 0 ? 'v' + this.appVersion + ' · 数据仅保存在本机' : '数据仅保存在本机 · 电耗口径 kWh/km')
         .fontSize(11)
