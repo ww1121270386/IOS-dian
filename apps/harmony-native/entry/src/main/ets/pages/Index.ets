@@ -1427,10 +1427,6 @@ struct Index {
         }
         .width('100%')
 
-        Text('共 ' + String(this.chargeCount()) + ' 次充电 + ' + String(this.expenses.length) + ' 笔费用')
-          .fontSize(11.5)
-          .fontColor(TEXT2)
-          .width('100%')
       }
       .padding(16)
       .width('100%')
