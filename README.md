@@ -20,3 +20,5 @@ CI 会在每次推送时自动构建未签名 ipa，并发布到 Releases（`ios
 本软件的设计、编码与部署全部由 AI 完成，感谢《WorkBuddy》《DeepSeek》。
 
 
+
+> 仓库已重构为 iOS 单一工程，CI 路径同步为 `FuelMate/**`。
