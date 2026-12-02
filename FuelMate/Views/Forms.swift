@@ -14,6 +14,8 @@ struct ChargeFormView: View {
     @State private var price: String
     @State private var socBefore: String
     @State private var socAfter: String
+    @State private var socMsg = ""
+    @State private var showSocAlert = false
 
     init(editing: Charge? = nil) {
         self.editing = editing
@@ -45,9 +47,13 @@ struct ChargeFormView: View {
                     numberRow("单价 (元/kWh)", $price, "1.05")
                     Text(totalText).font(.caption).foregroundStyle(.secondary)
                 }
-                Section("SOC（选填）") {
-                    numberRow("充电前 (%)", $socBefore, "20")
-                    numberRow("充电后 (%)", $socAfter, "90")
+                Section {
+                    intPercentRow("充电前 SOC", $socBefore, "20")
+                    intPercentRow("充电后 SOC", $socAfter, "90")
+                } header: {
+                    Text("SOC（选填，0-100 整数）")
+                } footer: {
+                    Text("充电后 SOC 必须大于充电前")
                 }
                 if let c = editing {
                     Section {
@@ -64,6 +70,11 @@ struct ChargeFormView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("保存") {
+                        if let msg = socValidation() {
+                            socMsg = msg
+                            showSocAlert = true
+                            return
+                        }
                         let d = Calc.dateFmt.string(from: date)
                         if var c = editing {
                             c.date = d
@@ -86,6 +97,36 @@ struct ChargeFormView: View {
                     .disabled(!valid)
                 }
             }
+            .alert("无法保存", isPresented: $showSocAlert) {
+                Button("好", role: .cancel) {}
+            } message: {
+                Text(socMsg)
+            }
+        }
+    }
+
+    private func socValidation() -> String? {
+        let b = Int(socBefore) ?? 0
+        let a = Int(socAfter) ?? 0
+        if b < 0 || b > 100 || a < 0 || a > 100 { return "SOC 需在 0–100 之间" }
+        if b > 0 && a > 0 && a <= b { return "充电后 SOC 必须大于充电前" }
+        return nil
+    }
+
+    private func intPercentRow(_ label: String, _ text: Binding<String>, _ placeholder: String) -> some View {
+        HStack {
+            Text(label)
+            Spacer()
+            TextField(placeholder, text: text)
+                .keyboardType(.numberPad)
+                .multilineTextAlignment(.trailing)
+                .onChange(of: text.wrappedValue) { v in
+                    let digits = String(v.filter { $0.isNumber })
+                    var n = Int(digits) ?? 0
+                    if n > 100 { n = 100 }
+                    let s = digits.isEmpty ? "" : String(n)
+                    if s != v { text.wrappedValue = s }
+                }
         }
     }
 
@@ -146,6 +187,14 @@ struct ExpenseFormView: View {
                 }
                 Section("备注") {
                     TextField("如：常规保养 + 空调滤芯", text: $notes)
+                }
+                if let e = editing {
+                    Section {
+                        Button("删除这条费用记录", role: .destructive) {
+                            store.deleteExpense(e.id)
+                            dismiss()
+                        }
+                    }
                 }
                 if !store.reminders.isEmpty {
                     Section {

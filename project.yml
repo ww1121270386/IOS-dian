@@ -15,8 +15,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.fuelmate.native
         PRODUCT_NAME: FuelMate
-        MARKETING_VERSION: "1.6.7"
-        CURRENT_PROJECT_VERSION: "29"
+        MARKETING_VERSION: "1.6.8"
+        CURRENT_PROJECT_VERSION: "30"
         SWIFT_VERSION: "5.9"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: 电耗管家
