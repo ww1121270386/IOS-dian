@@ -304,6 +304,16 @@ struct Index {
       promptAction.showToast({ message: '请填写里程与充电量' });
       return;
     }
+    const socBefore: number = Number(this.fSocBefore) || 0;
+    const socAfter: number = Number(this.fSocAfter) || 0;
+    if (socBefore < 0 || socBefore > 100 || socAfter < 0 || socAfter > 100) {
+      promptAction.showToast({ message: 'SOC 需在 0-100 之间' });
+      return;
+    }
+    if (socBefore > 0 && socAfter > 0 && socAfter <= socBefore) {
+      promptAction.showToast({ message: '充电后 SOC 必须大于充电前' });
+      return;
+    }
     const repo: Repo = Repo.get();
     const editing: number = this.cEditingId;
     const id: number = editing > 0 ? editing : await repo.nextId();
@@ -866,6 +876,48 @@ struct Index {
       .onClick(() => { this.openDatePicker(field); })
     }
     .width('100%')
+  }
+
+  /** 纯整数输入：无小数点，可限定最大长度，输入即时过滤非数字 */
+  @Builder
+  intField(label: string, value: string, placeholder: string, maxLen: number, onChange: (v: string) => void) {
+    Column({ space: 5 }) {
+      Text(label).fontSize(12).fontColor(TEXT2).width('100%')
+      TextInput({ text: value, placeholder: placeholder })
+        .type(InputType.Number)
+        .maxLength(maxLen)
+        .height(40)
+        .backgroundColor('#F7F8FA')
+        .borderRadius(10)
+        .fontSize(14)
+        .onChange((v: string) => { onChange(this.digitsOnly(v)); })
+        .onTouch((event: TouchEvent) => { event.stopPropagation(); })
+    }
+    .width('100%')
+  }
+
+  private digitsOnly(v: string): string {
+    let out: string = '';
+    for (let i = 0; i < v.length; i++) {
+      const c: string = v.charAt(i);
+      if (c >= '0' && c <= '9') {
+        out = out + c;
+      }
+    }
+    return out;
+  }
+
+  /** 0-100 的整数（SOC 用） */
+  private clampPercent(v: string): string {
+    const digits: string = this.digitsOnly(v);
+    if (digits.length === 0) {
+      return '';
+    }
+    const n: number = Number(digits);
+    if (n > 100) {
+      return '100';
+    }
+    return digits;
   }
 
   @Builder
@@ -1433,8 +1485,8 @@ struct Index {
     Column({ space: 10 }) {
       this.dateRow('日期', 'f')
       this.labeledField('当时里程 (km)', this.fOdo, '如 12500', true, (v: string) => { this.fOdo = v; })
-      this.labeledField('充电量 (kWh)', this.fKwh, '如 42.5', true, (v: string) => { this.fKwh = v; })
-      this.labeledField('单价 (元/kWh)', this.fPrice, '如 1.05', true, (v: string) => { this.fPrice = v; })
+      this.intField('充电量 (kWh，整数)', this.fKwh, '如 42', 4, (v: string) => { this.fKwh = v; })
+      this.intField('单价 (元/kWh，整数)', this.fPrice, '如 1', 4, (v: string) => { this.fPrice = v; })
       Row() {
         Text(this.chargeAmountText())
           .fontSize(12)
@@ -1444,12 +1496,51 @@ struct Index {
       .width('100%')
       .padding({ left: 2, top: 2 })
       Row({ space: 10 }) {
-        Column() {
-          this.labeledField('充电前 SOC(%)', this.fSocBefore, '20', true, (v: string) => { this.fSocBefore = v; })
-        }.layoutWeight(1)
-        Column() {
-          this.labeledField('充电后 SOC(%)', this.fSocAfter, '90', true, (v: string) => { this.fSocAfter = v; })
-        }.layoutWeight(1)
+        Column({ space: 5 }) {
+          Text('充电前 SOC(0-100)').fontSize(12).fontColor(TEXT2).width('100%')
+          TextInput({ text: $$this.fSocBefore })
+            .type(InputType.Number)
+            .maxLength(3)
+            .height(40)
+            .backgroundColor('#F7F8FA')
+            .borderRadius(10)
+            .fontSize(14)
+            .onChange((v: string) => {
+              const d: string = this.digitsOnly(v);
+              if (d.length === 0) {
+                this.fSocBefore = '';
+              } else if (Number(d) > 100) {
+                this.fSocBefore = '100';
+              } else if (d !== v) {
+                this.fSocBefore = d;
+              }
+            })
+            .onTouch((event: TouchEvent) => { event.stopPropagation(); })
+        }
+        .layoutWeight(1)
+
+        Column({ space: 5 }) {
+          Text('充电后 SOC(0-100)').fontSize(12).fontColor(TEXT2).width('100%')
+          TextInput({ text: $$this.fSocAfter })
+            .type(InputType.Number)
+            .maxLength(3)
+            .height(40)
+            .backgroundColor('#F7F8FA')
+            .borderRadius(10)
+            .fontSize(14)
+            .onChange((v: string) => {
+              const d: string = this.digitsOnly(v);
+              if (d.length === 0) {
+                this.fSocAfter = '';
+              } else if (Number(d) > 100) {
+                this.fSocAfter = '100';
+              } else if (d !== v) {
+                this.fSocAfter = d;
+              }
+            })
+            .onTouch((event: TouchEvent) => { event.stopPropagation(); })
+        }
+        .layoutWeight(1)
       }
       .width('100%')
     }
