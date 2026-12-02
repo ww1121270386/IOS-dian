@@ -669,6 +669,57 @@ struct Index {
     return '金额 ≈ ¥' + amount.toFixed(2);
   }
 
+  private editingRecordId(): number {
+    if (this.showCharge) {
+      return this.cEditingId;
+    }
+    if (this.showExpense) {
+      return this.eEditingId;
+    }
+    if (this.showReminder) {
+      return this.rEditingId;
+    }
+    return 0;
+  }
+
+  private confirmDelete(): void {
+    const id: number = this.editingRecordId();
+    if (id <= 0) {
+      return;
+    }
+    const kind: string = this.showCharge ? 'charge' : (this.showExpense ? 'expense' : 'reminder');
+    AlertDialog.show({
+      title: '确认删除',
+      message: '删除后不可恢复，确定删除吗？',
+      primaryButton: {
+        value: '取消',
+        action: () => {
+        },
+      },
+      secondaryButton: {
+        value: '删除',
+        fontColor: '#E5484D',
+        action: () => {
+          this.doDelete(kind, id);
+        },
+      },
+    });
+  }
+
+  private async doDelete(kind: string, id: number): Promise<void> {
+    const repo: Repo = Repo.get();
+    if (kind === 'charge') {
+      await repo.deleteCharge(id);
+    } else if (kind === 'expense') {
+      await repo.deleteExpense(id);
+    } else {
+      await repo.deleteReminder(id);
+    }
+    this.closeForms();
+    await this.reload();
+    promptAction.showToast({ message: '已删除' });
+  }
+
   private hideKeyboard(): void {
     try {
       inputMethod.getController().stopInputSession();
@@ -1698,7 +1749,18 @@ struct Index {
   formOverlay() {
     Column() {
       Column({ space: 12 }) {
-        Text(this.formTitle()).fontSize(17).fontWeight(FontWeight.Bold).width('100%')
+        Row() {
+          Text(this.formTitle()).fontSize(17).fontWeight(FontWeight.Bold)
+          Blank()
+          if (this.editingRecordId() > 0) {
+            Text('删除')
+              .fontSize(14)
+              .fontColor('#E5484D')
+              .padding({ left: 10, right: 2, top: 2, bottom: 2 })
+              .onClick(() => { this.confirmDelete(); })
+          }
+        }
+        .width('100%')
 
         if (this.showCharge) {
           this.chargeFormFields()
@@ -1723,6 +1785,7 @@ struct Index {
         }
         .width('100%')
         .margin({ top: 6 })
+
       }
       .padding(20)
       .width('90%')
