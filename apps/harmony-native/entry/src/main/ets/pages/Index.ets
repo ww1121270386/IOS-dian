@@ -1162,9 +1162,7 @@ struct Index {
       .alignItems(VerticalAlign.Bottom)
       .width('100%')
 
-      Text(this.rangeKm() > 0
-        ? '估算续航 ' + this.rangeKm() + ' km'
-        : (this.currentVehicle().battery > 0 ? '电池 ' + this.currentVehicle().battery + ' kWh' : '未填写电池容量'))
+      Text('总里程 ' + fmtNum(this.ov().totalDistance, 0) + ' km')
         .fontSize(12)
         .fontColor(Color.White)
         .opacity(0.85)
