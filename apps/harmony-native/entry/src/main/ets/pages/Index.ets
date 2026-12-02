@@ -679,6 +679,9 @@ struct Index {
     if (this.showReminder) {
       return this.rEditingId;
     }
+    if (this.showVehicle) {
+      return this.currentId;
+    }
     return 0;
   }
 
@@ -687,10 +690,20 @@ struct Index {
     if (id <= 0) {
       return;
     }
-    const kind: string = this.showCharge ? 'charge' : (this.showExpense ? 'expense' : 'reminder');
+    let kind: string = 'reminder';
+    if (this.showCharge) {
+      kind = 'charge';
+    } else if (this.showExpense) {
+      kind = 'expense';
+    } else if (this.showVehicle) {
+      kind = 'vehicle';
+    }
+    const msg: string = kind === 'vehicle'
+      ? '删除后不可恢复，该车的充电/费用/提醒记录会一并删除，确定吗？'
+      : '删除后不可恢复，确定删除吗？';
     AlertDialog.show({
       title: '确认删除',
-      message: '删除后不可恢复，确定删除吗？',
+      message: msg,
       primaryButton: {
         value: '取消',
         action: () => {
@@ -712,6 +725,13 @@ struct Index {
       await repo.deleteCharge(id);
     } else if (kind === 'expense') {
       await repo.deleteExpense(id);
+    } else if (kind === 'vehicle') {
+      await repo.deleteVehicle(id);
+      this.vehicles = await repo.vehicles();
+      if (!this.vehicles.some((v: Vehicle) => v.id === this.currentId)) {
+        this.currentId = this.vehicles.length > 0 ? this.vehicles[0].id : 0;
+        await repo.setCurrentVehicleId(this.currentId);
+      }
     } else {
       await repo.deleteReminder(id);
     }
