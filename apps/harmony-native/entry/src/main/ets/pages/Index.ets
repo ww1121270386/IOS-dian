@@ -414,7 +414,7 @@ struct Index {
       plate: this.vPlate.trim(),
       model: this.vModel.trim(),
       battery: Number(this.vBattery) || 0,
-      annualLimit: Number(this.vLimit) || 0,
+      annualLimit: Math.round(Number(this.vLimit) || 0),
       purchasePrice: Number(this.vPrice) || 0,
       purchaseDate: this.vDate,
     };
@@ -449,7 +449,7 @@ struct Index {
       ruleType: this.rRule,
       intervalKm: Number(this.rKm) || 0,
       baseOdometer: Number(this.rBaseOdo) || 0,
-      intervalDays: Number(this.rDays) || 0,
+      intervalDays: Math.round(Number(this.rDays) || 0),
       baseDate: this.rBaseDate,
       expenseType: this.rExpenseType,
     };
@@ -878,24 +878,6 @@ struct Index {
     .width('100%')
   }
 
-  /** 纯整数输入：无小数点，可限定最大长度，输入即时过滤非数字 */
-  @Builder
-  intField(label: string, value: string, placeholder: string, maxLen: number, onChange: (v: string) => void) {
-    Column({ space: 5 }) {
-      Text(label).fontSize(12).fontColor(TEXT2).width('100%')
-      TextInput({ text: value, placeholder: placeholder })
-        .type(InputType.Number)
-        .maxLength(maxLen)
-        .height(40)
-        .backgroundColor('#F7F8FA')
-        .borderRadius(10)
-        .fontSize(14)
-        .onChange((v: string) => { onChange(this.digitsOnly(v)); })
-        .onTouch((event: TouchEvent) => { event.stopPropagation(); })
-    }
-    .width('100%')
-  }
-
   private digitsOnly(v: string): string {
     let out: string = '';
     for (let i = 0; i < v.length; i++) {
@@ -905,19 +887,6 @@ struct Index {
       }
     }
     return out;
-  }
-
-  /** 0-100 的整数（SOC 用） */
-  private clampPercent(v: string): string {
-    const digits: string = this.digitsOnly(v);
-    if (digits.length === 0) {
-      return '';
-    }
-    const n: number = Number(digits);
-    if (n > 100) {
-      return '100';
-    }
-    return digits;
   }
 
   @Builder
