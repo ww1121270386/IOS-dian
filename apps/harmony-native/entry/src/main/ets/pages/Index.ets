@@ -1162,12 +1162,6 @@ struct Index {
       .alignItems(VerticalAlign.Bottom)
       .width('100%')
 
-      Text('总里程 ' + fmtNum(this.ov().totalDistance, 0) + ' km')
-        .fontSize(12)
-        .fontColor(Color.White)
-        .opacity(0.85)
-        .width('100%')
-
       Divider().color('#33FFFFFF')
 
       Row() {
