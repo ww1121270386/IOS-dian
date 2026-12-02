@@ -1485,8 +1485,8 @@ struct Index {
     Column({ space: 10 }) {
       this.dateRow('日期', 'f')
       this.labeledField('当时里程 (km)', this.fOdo, '如 12500', true, (v: string) => { this.fOdo = v; })
-      this.intField('充电量 (kWh，整数)', this.fKwh, '如 42', 4, (v: string) => { this.fKwh = v; })
-      this.intField('单价 (元/kWh，整数)', this.fPrice, '如 1', 4, (v: string) => { this.fPrice = v; })
+      this.labeledField('充电量 (kWh)', this.fKwh, '如 42.5', true, (v: string) => { this.fKwh = v; })
+      this.labeledField('单价 (元/kWh)', this.fPrice, '如 1.05', true, (v: string) => { this.fPrice = v; })
       Row() {
         Text(this.chargeAmountText())
           .fontSize(12)
