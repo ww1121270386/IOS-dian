@@ -1153,11 +1153,11 @@ struct Index {
       .width('100%')
 
       Row() {
-        Text(fmtNum(this.ov().avgConsumption, 3))
+        Text(fmtNum(this.ov().totalDistance, 0))
           .fontSize(34)
           .fontWeight(FontWeight.Bolder)
           .fontColor(Color.White)
-        Text(' kWh/km').fontSize(12).fontColor(Color.White).opacity(0.88)
+        Text(' km').fontSize(12).fontColor(Color.White).opacity(0.88)
       }
       .alignItems(VerticalAlign.Bottom)
       .width('100%')
@@ -1173,7 +1173,7 @@ struct Index {
       Divider().color('#33FFFFFF')
 
       Row() {
-        this.heroStat('总里程 km', String(this.ov().totalDistance))
+        this.heroStat('电耗 kWh/km', fmtNum(this.ov().avgConsumption, 3))
         this.heroStat('电费/km 元', fmtNum(this.ov().chargeCostPerKm, 2))
         this.heroStat('充电次数', String(this.ov().chargeCount))
       }
