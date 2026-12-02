@@ -284,8 +284,13 @@ struct Index {
     return annualInfo(this.charges, this.currentVehicle().annualLimit, new Date());
   }
 
+  private totalOwnershipCost(): number {
+    return this.currentVehicle().purchasePrice + this.ov().totalCost;
+  }
+
   private own(): Ownership {
-    return ownership(this.currentVehicle().purchasePrice, this.currentVehicle().purchaseDate, this.ov().totalDistance);
+    // 口径：车价 + 充电费用 + 其他费用，分别 ÷ 持有天数、÷ 总里程
+    return ownership(this.totalOwnershipCost(), this.currentVehicle().purchaseDate, this.ov().totalDistance);
   }
 
   private currentOdo(): number {
@@ -1391,18 +1396,18 @@ struct Index {
         Row() {
           this.cardTitle($r('sys.symbol.wallet'), '持有成本')
           Blank()
-          Text(this.currentVehicle().purchasePrice > 0 ? '元/天 · 元/km' : '未填购车价').fontSize(11).fontColor(TEXT2)
+          Text(this.totalOwnershipCost() > 0 ? '总成本 ÷ 天数 / 里程' : '暂无成本数据').fontSize(11).fontColor(TEXT2)
         }
         .width('100%')
 
-        if (this.currentVehicle().purchasePrice > 0) {
+        if (this.totalOwnershipCost() > 0) {
           Row() {
-            this.statTile('元/天', fmtNum(this.own().perDay, 2), '车价÷' + this.own().days + '天')
-            this.statTile('元/km', fmtNum(this.own().perKm, 2), '车价÷里程')
+            this.statTile('元/天', fmtNum(this.own().perDay, 2), '总成本÷' + this.own().days + '天')
+            this.statTile('元/km', fmtNum(this.own().perKm, 2), '总成本÷里程')
           }
           .width('100%')
         } else {
-          Text('在车辆编辑里填写购车价格与日期后可查看').fontSize(12).fontColor(TEXT2).width('100%')
+          Text('填写购车价格或录入支出后可查看').fontSize(12).fontColor(TEXT2).width('100%')
         }
 
         Divider().color(LINE)

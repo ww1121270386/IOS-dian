@@ -263,8 +263,8 @@ export function reminderState(r: Reminder, currentOdo: number, today: Date): Rem
   };
 }
 
-export function ownership(price: number, purchaseDate: string, distance: number): Ownership {
-  if (price <= 0) {
+export function ownership(totalCost: number, purchaseDate: string, distance: number): Ownership {
+  if (totalCost <= 0) {
     return { days: 0, perDay: 0, perKm: 0 };
   }
   let days = 0;
@@ -273,8 +273,8 @@ export function ownership(price: number, purchaseDate: string, distance: number)
   }
   return {
     days: days,
-    perDay: days > 0 ? round2(price / days) : 0,
-    perKm: distance > 0 ? round2(price / distance) : 0,
+    perDay: days > 0 ? round2(totalCost / days) : 0,
+    perKm: distance > 0 ? round2(totalCost / distance) : 0,
   };
 }
 
