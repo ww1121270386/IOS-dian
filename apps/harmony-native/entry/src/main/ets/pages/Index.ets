@@ -1396,14 +1396,14 @@ struct Index {
         Row() {
           this.cardTitle($r('sys.symbol.wallet'), '持有成本')
           Blank()
-          Text(this.totalOwnershipCost() > 0 ? '总成本 ÷ 天数 / 里程' : '暂无成本数据').fontSize(11).fontColor(TEXT2)
+          Text(this.totalOwnershipCost() > 0 ? '购车+充电+其他费用 ÷ 天数 / 里程' : '暂无成本数据').fontSize(11).fontColor(TEXT2)
         }
         .width('100%')
 
         if (this.totalOwnershipCost() > 0) {
           Row() {
-            this.statTile('元/天', fmtNum(this.own().perDay, 2), '总成本÷' + this.own().days + '天')
-            this.statTile('元/km', fmtNum(this.own().perKm, 2), '总成本÷里程')
+            this.statTile('元/天', fmtNum(this.own().perDay, 2), '三项合计÷' + this.own().days + '天')
+            this.statTile('元/km', fmtNum(this.own().perKm, 2), '三项合计÷里程')
           }
           .width('100%')
         } else {
@@ -1427,8 +1427,15 @@ struct Index {
         }
         .width('100%')
 
-        Text('含购车总成本 ' + fmtNum(this.currentVehicle().purchasePrice + this.ov().totalCost, 0) + ' 元 · 共 '
-          + String(this.chargeCount()) + ' 次充电 + ' + String(this.expenses.length) + ' 笔费用')
+        Text('购车费用 ' + fmtNum(this.currentVehicle().purchasePrice, 0) + ' + 充电费用 '
+          + fmtNum(this.ov().totalChargeCost, 2) + ' + 其他费用 ' + fmtNum(this.ov().totalOtherCost, 2)
+          + ' = ' + fmtNum(this.totalOwnershipCost(), 2) + ' 元')
+          .fontSize(11.5)
+          .fontColor(TEXT2)
+          .width('100%')
+
+        Text('共 ' + String(this.chargeCount()) + ' 次充电 + ' + String(this.expenses.length) + ' 笔费用')
+          .fontSize(11.5)
           .fontSize(11.5)
           .fontColor(TEXT2)
           .width('100%')
