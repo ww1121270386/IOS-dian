@@ -59,25 +59,6 @@ struct MeView: View {
                 }
 
                 Section {
-                    if let v = store.currentVehicle, v.purchasePrice > 0 {
-                        let own = store.ownership
-                        HStack {
-                            statBox("元/天", Calc.num(own.perDay, 2), "车价÷\(own.days)天")
-                            statBox("元/km", Calc.num(own.perKm, 2), "车价÷里程")
-                        }
-                        Text("含购车总成本 ¥\(Calc.num(v.purchasePrice + store.overview.totalCost, 0))（购车+电费+杂费）")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    } else {
-                        Text("在车辆编辑里填写购车价格与日期后可看持有成本")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                } header: {
-                    Text("持有成本")
-                }
-
-                Section {
                     ForEach(store.expenseTypes, id: \.self) { t in
                         HStack {
                             Text(t).font(.subheadline)

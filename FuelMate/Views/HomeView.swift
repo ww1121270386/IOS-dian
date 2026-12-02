@@ -53,22 +53,23 @@ struct HomeView: View {
             }
 
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(Calc.num(o.avgConsumption, 3))
+                Text("\(Int(o.totalDistance))")
                     .font(.system(size: 34, weight: .heavy, design: .rounded))
-                Text("kWh/km").font(.footnote)
+                Text("km").font(.footnote)
             }
             .foregroundStyle(Color(red: 0.03, green: 0.14, blue: 0.06))
 
-            Text(rangeOrBattery)
+            Text(batteryLine)
                 .font(.caption)
                 .foregroundStyle(Color(red: 0.03, green: 0.14, blue: 0.06).opacity(0.75))
 
             Divider().overlay(Color.black.opacity(0.12))
 
             HStack(spacing: 0) {
-                stat("总里程 km", "\(Int(o.totalDistance))")
+                stat("电耗 kWh/km", Calc.num(o.avgConsumption, 3))
                 stat("电费/km", Calc.num(o.chargeCostPerKm, 2))
-                stat("充电", "\(o.chargeCount) 次")
+                stat("充电次数", "\(o.chargeCount)")
+                stat("距上次充电", lastChargeText)
             }
         }
         .padding(18)
@@ -76,10 +77,18 @@ struct HomeView: View {
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
-    private var rangeOrBattery: String {
-        if store.estimatedRange > 0 { return "估算续航 \(store.estimatedRange) km" }
-        if let b = store.currentVehicle?.battery, b > 0 { return "电池 \(Calc.num(b, 1)) kWh" }
-        return "在「我的 → 车辆」填写电池容量"
+    private var batteryLine: String {
+        if let b = store.currentVehicle?.battery, b > 0 { return "电池容量 \(Calc.num(b, 2)) kWh" }
+        return "未填写电池容量"
+    }
+
+    private var lastChargeText: String {
+        let latest = store.charges.map { $0.date }.max()
+        guard let ds = latest, let d = Calc.parse(ds) else { return "—" }
+        let cal = Calendar.current
+        let days = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: Date())).day ?? 0
+        if days <= 0 { return "今天" }
+        return "\(days) 天"
     }
 
     private func stat(_ label: String, _ value: String) -> some View {

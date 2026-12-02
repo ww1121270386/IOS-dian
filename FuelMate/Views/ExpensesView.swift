@@ -5,25 +5,44 @@ struct ExpensesView: View {
     @State private var showForm = false
     @State private var editing: Expense? = nil
 
+    private var totalCost: Double {
+        (store.currentVehicle?.purchasePrice ?? 0) + store.overview.totalCost
+    }
+
+    private var perDay: Double {
+        guard totalCost > 0 else { return 0 }
+        let pd = store.currentVehicle?.purchaseDate ?? ""
+        guard !pd.isEmpty, let d = Calc.parse(pd) else { return 0 }
+        let cal = Calendar.current
+        let days = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: Date())).day ?? 0
+        return totalCost / Double(max(1, days + 1))
+    }
+
+    private var perKm: Double {
+        let dist = store.overview.totalDistance
+        return dist > 0 ? totalCost / dist : 0
+    }
+
     var body: some View {
         NavigationStack {
             List {
                 Section {
                     HStack {
-                        Text("电费").font(.caption).foregroundStyle(.secondary)
-                        Spacer()
-                        Text("¥" + Calc.num(store.overview.totalChargeCost, 0)).fontWeight(.medium)
+                        statBox("元/天", Calc.num(perDay, 2), "总成本÷天数")
+                        statBox("元/km", Calc.num(perKm, 2), "总成本÷里程")
                     }
                     HStack {
-                        Text("杂费").font(.caption).foregroundStyle(.secondary)
-                        Spacer()
-                        Text("¥" + Calc.num(store.overview.totalOtherCost, 0)).fontWeight(.medium)
+                        costItem("购车", "¥" + Calc.num(store.currentVehicle?.purchasePrice ?? 0, 0))
+                        costItem("充电", "¥" + Calc.num(store.overview.totalChargeCost, 2))
+                        costItem("其他费用", "¥" + Calc.num(store.overview.totalOtherCost, 2))
                     }
+                } header: {
                     HStack {
-                        Text("合计").font(.caption).foregroundStyle(.secondary)
+                        Text("持有成本")
                         Spacer()
-                        Text("¥" + Calc.num(store.overview.totalCost, 0)).fontWeight(.semibold)
-                            .foregroundStyle(Theme.green)
+                        Text(totalCost > 0 ? "购车+充电+其他费用" : "暂无成本数据")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
                     }
                 }
 
@@ -34,9 +53,10 @@ struct ExpensesView: View {
                         ForEach(store.expenses) { e in
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(e.type + (e.notes.isEmpty ? "" : " · " + e.notes))
-                                        .font(.subheadline)
-                                    Text(e.date).font(.caption2).foregroundStyle(.secondary)
+                                    Text(e.type).font(.subheadline)
+                                    Text(e.notes.isEmpty ? e.date : e.date + " · " + e.notes)
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
                                 }
                                 Spacer()
                                 Text("¥" + Calc.num(e.amount, 2)).font(.subheadline).fontWeight(.medium)
@@ -71,5 +91,22 @@ struct ExpensesView: View {
             }
             .sheet(isPresented: $showForm) { ExpenseFormView() }
         }
+    }
+
+    private func statBox(_ title: String, _ value: String, _ caption: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value).font(.title3).fontWeight(.bold)
+            Text(title).font(.caption2).foregroundStyle(.secondary)
+            Text(caption).font(.caption2).foregroundStyle(Theme.green)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func costItem(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.caption2).foregroundStyle(.secondary)
+            Text(value).font(.subheadline).fontWeight(.medium)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
