@@ -27,3 +27,5 @@ targets:
         INFOPLIST_KEY_CFBundleDevelopmentRegion: zh_CN
         DEVELOPMENT_LANGUAGE: zh_CN
 
+
+# CI 触发验证（可删除）
