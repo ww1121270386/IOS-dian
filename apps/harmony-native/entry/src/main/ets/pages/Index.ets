@@ -642,6 +642,23 @@ struct Index {
     return new Date();
   }
 
+  private chargeAmount(): number {
+    const kwh: number = Number(this.fKwh);
+    const price: number = Number(this.fPrice);
+    if (!(kwh > 0) || !(price > 0)) {
+      return -1;
+    }
+    return Math.round(kwh * price * 100) / 100;
+  }
+
+  private chargeAmountText(): string {
+    const amount: number = this.chargeAmount();
+    if (amount < 0) {
+      return '填写充电量与单价后自动算金额';
+    }
+    return '金额 ≈ ¥' + amount.toFixed(2);
+  }
+
   private hideKeyboard(): void {
     try {
       inputMethod.getController().stopInputSession();
@@ -856,7 +873,7 @@ struct Index {
     Column({ space: 5 }) {
       Text(label).fontSize(12).fontColor(TEXT2).width('100%')
       TextInput({ text: value, placeholder: placeholder })
-        .type(numeric ? InputType.Number : InputType.Normal)
+        .type(numeric ? InputType.NUMBER_DECIMAL : InputType.Normal)
         .height(40)
         .backgroundColor('#F7F8FA')
         .borderRadius(10)
@@ -1418,6 +1435,14 @@ struct Index {
       this.labeledField('当时里程 (km)', this.fOdo, '如 12500', true, (v: string) => { this.fOdo = v; })
       this.labeledField('充电量 (kWh)', this.fKwh, '如 42.5', true, (v: string) => { this.fKwh = v; })
       this.labeledField('单价 (元/kWh)', this.fPrice, '如 1.05', true, (v: string) => { this.fPrice = v; })
+      Row() {
+        Text(this.chargeAmountText())
+          .fontSize(12)
+          .fontColor(this.chargeAmount() > 0 ? GREEN : TEXT2)
+        Blank()
+      }
+      .width('100%')
+      .padding({ left: 2, top: 2 })
       Row({ space: 10 }) {
         Column() {
           this.labeledField('充电前 SOC(%)', this.fSocBefore, '20', true, (v: string) => { this.fSocBefore = v; })
