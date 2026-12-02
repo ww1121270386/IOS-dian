@@ -6,6 +6,7 @@ import {
   AnnualInfo,
   annualInfo,
   Charge,
+  daysBetween,
   estimatedRange,
   Expense,
   fmtNum,
@@ -74,6 +75,9 @@ struct Index {
   @State cEditingId: number = 0;
   @State expenseTypes: string[] = ['保养', '保险', '停车', '维修', '其他'];
   @State fabPressed: boolean = false;
+  @State fabHidden: boolean = false;
+
+  private fabTimer: number = -1;
   @State dataRev: number = 0;
   @State showDatePicker: boolean = false;
   @State dpY: number = 2026;
@@ -282,6 +286,31 @@ struct Index {
 
   private annual(): AnnualInfo {
     return annualInfo(this.charges, this.currentVehicle().annualLimit, new Date());
+  }
+
+  private daysSinceLastCharge(): number {
+    if (this.charges.length === 0) {
+      return -1;
+    }
+    let latest: string = this.charges[0].date;
+    for (const c of this.charges) {
+      if (c.date > latest) {
+        latest = c.date;
+      }
+    }
+    const d: number = daysBetween(latest, todayStr());
+    return d < 0 ? 0 : d;
+  }
+
+  private lastChargeText(): string {
+    const d: number = this.daysSinceLastCharge();
+    if (d < 0) {
+      return '—';
+    }
+    if (d === 0) {
+      return '今天';
+    }
+    return String(d) + ' 天';
   }
 
   private totalOwnershipCost(): number {
@@ -1162,12 +1191,21 @@ struct Index {
       .alignItems(VerticalAlign.Bottom)
       .width('100%')
 
+      Text(this.currentVehicle().battery > 0
+        ? '电池容量 ' + this.currentVehicle().battery + ' kWh'
+        : '未填写电池容量')
+        .fontSize(12)
+        .fontColor(Color.White)
+        .opacity(0.85)
+        .width('100%')
+
       Divider().color('#33FFFFFF')
 
       Row() {
         this.heroStat('电耗 kWh/km', fmtNum(this.ov().avgConsumption, 3))
         this.heroStat('电费/km 元', fmtNum(this.ov().chargeCostPerKm, 2))
         this.heroStat('充电次数', String(this.ov().chargeCount))
+        this.heroStat('距上次充电', this.lastChargeText())
       }
       .width('100%')
     }
@@ -1827,7 +1865,10 @@ struct Index {
     .shadow({ radius: 16, color: '#661CAB5C', offsetX: 0, offsetY: 5 })
     .position({ right: 20, bottom: 104 })
     .scale({ x: this.fabPressed ? 0.92 : 1, y: this.fabPressed ? 0.92 : 1 })
-    .animation({ duration: 180, curve: Curve.EaseOut })
+    .opacity(this.fabHidden ? 0 : 1)
+    .translate({ y: this.fabHidden ? 96 : 0 })
+    .enabled(!this.fabHidden)
+    .animation({ duration: 200, curve: Curve.EaseOut })
     .onTouch((event: TouchEvent) => {
       if (event.type === TouchType.Down) {
         this.fabPressed = true;
@@ -1919,6 +1960,22 @@ struct Index {
           .layoutWeight(1)
           .scrollBar(BarState.Off)
           .clip(true)
+          .onScroll(() => {
+            this.fabHidden = true;
+            if (this.fabTimer !== -1) {
+              clearTimeout(this.fabTimer);
+              this.fabTimer = -1;
+            }
+          })
+          .onScrollStop(() => {
+            if (this.fabTimer !== -1) {
+              clearTimeout(this.fabTimer);
+            }
+            this.fabTimer = setTimeout(() => {
+              this.fabHidden = false;
+              this.fabTimer = -1;
+            }, 600);
+          })
 
           Row() {
             this.tabItem(0, $r('sys.symbol.house'), $r('sys.symbol.house_fill'), '首页')
